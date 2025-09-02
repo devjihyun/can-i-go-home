@@ -1,5 +1,5 @@
-import dayjs, { Dayjs } from 'dayjs';
-import duration from 'dayjs/plugin/duration';
+import dayjs from "dayjs";
+import duration from "dayjs/plugin/duration";
 
 dayjs.extend(duration);
 
@@ -8,8 +8,10 @@ dayjs.extend(duration);
  * @param timeStr The time string in "HH:MM" format.
  * @returns An object with hours and minutes.
  */
-export const parseHHMM = (timeStr: string): { hours: number; minutes: number } => {
-  const parts = timeStr.split(':').map(Number);
+export const parseHHMM = (
+  timeStr: string
+): { hours: number; minutes: number } => {
+  const parts = timeStr.split(":").map(Number);
   const hours = parts[0] || 0;
   const minutes = parts[1] || 0;
   return { hours, minutes };
@@ -30,7 +32,9 @@ export const toMinutes = (hours: number, minutes: number): number => {
  * @param totalMinutes The total number of minutes.
  * @returns An object with hours and minutes.
  */
-export const fromMinutes = (totalMinutes: number): { hours: number; minutes: number } => {
+export const fromMinutes = (
+  totalMinutes: number
+): { hours: number; minutes: number } => {
   const hours = Math.floor(totalMinutes / 60);
   const minutes = totalMinutes % 60;
   return { hours, minutes };
@@ -43,11 +47,11 @@ export const fromMinutes = (totalMinutes: number): { hours: number; minutes: num
  */
 export const formatHHMM = (totalMinutes: number): string => {
   if (totalMinutes < 0) {
-    return '00:00';
+    return "00:00";
   }
   const { hours, minutes } = fromMinutes(totalMinutes);
-  const paddedHours = String(hours).padStart(2, '0');
-  const paddedMinutes = String(minutes).padStart(2, '0');
+  const paddedHours = String(hours).padStart(2, "0");
+  const paddedMinutes = String(minutes).padStart(2, "0");
   return `${paddedHours}:${paddedMinutes}`;
 };
 
@@ -55,26 +59,29 @@ export const formatHHMM = (totalMinutes: number): string => {
  * Calculates the leave time based on worked time, target time, and start time.
  * @param workedTimeMinutes Total minutes worked until yesterday.
  * @param targetTimeMinutes Monthly target minutes.
- * @param startTime Today's start time in minutes from midnight.
+ * @param startTimeMinutes Today's start time in minutes from midnight.
+ * @param messages Translation messages.
  * @returns A string indicating leave time or a message.
  */
 export const calculateLeaveTime = (
   workedTimeMinutes: number,
   targetTimeMinutes: number,
   startTimeMinutes: number,
+  messages: Record<string, string>
 ): string => {
   if (workedTimeMinutes >= targetTimeMinutes) {
-    return 'Dobby is free!';
+    return messages.dobbyIsFree;
   }
 
   const remainingTodayMinutes = targetTimeMinutes - workedTimeMinutes;
   const lunchBreakMinutes = 60; // Fixed 60-minute lunch
-  let leaveTimeMinutes = startTimeMinutes + remainingTodayMinutes + lunchBreakMinutes;
+  let leaveTimeMinutes =
+    startTimeMinutes + remainingTodayMinutes + lunchBreakMinutes;
 
   const tenPMInMinutes = toMinutes(22, 0); // 22:00
 
   if (leaveTimeMinutes > tenPMInMinutes) {
-    return '아직 멀었어요..';
+    return messages.notYet;
   } else {
     return formatHHMM(leaveTimeMinutes);
   }
@@ -86,6 +93,7 @@ export const calculateLeaveTime = (
  * @param targetTimeMinutes Monthly target minutes.
  * @param startTimeMinutes Today's start time in minutes from midnight.
  * @param endTimeMinutes Today's end time in minutes from midnight.
+ * @param messages Translation messages.
  * @returns An object with total worked time formatted and difference string.
  */
 export const calculateTotals = (
@@ -93,27 +101,47 @@ export const calculateTotals = (
   targetTimeMinutes: number,
   startTimeMinutes: number,
   endTimeMinutes: number,
-): { totalWorkedStr: string; diffVsTarget: string } => {
+  messages: Record<string, string>,
+  locale: "en" | "ko"
+): {
+  totalWorkedStr: string;
+  diffVsTarget: string;
+  status: "under" | "over" | "equal";
+} => {
   const lunchBreakMinutes = 60; // Fixed 60-minute lunch
-  const todayWorkedMinutes = endTimeMinutes - startTimeMinutes - lunchBreakMinutes;
-  const totalWorkedMinutes = workedTimeMinutes + Math.max(0, todayWorkedMinutes);
+  const todayWorkedMinutes =
+    endTimeMinutes - startTimeMinutes - lunchBreakMinutes;
+  const totalWorkedMinutes =
+    workedTimeMinutes + Math.max(0, todayWorkedMinutes);
 
   const totalWorkedStr = formatHHMM(totalWorkedMinutes);
 
+  const diff = totalWorkedMinutes - targetTimeMinutes;
   let diffVsTarget: string;
-  if (totalWorkedMinutes === targetTimeMinutes) {
-    diffVsTarget = 'Completed';
-  } else if (totalWorkedMinutes > targetTimeMinutes) {
-    const diff = totalWorkedMinutes - targetTimeMinutes;
+  let status: "under" | "over" | "equal";
+
+  if (diff === 0) {
+    status = "equal";
+    diffVsTarget = messages.completed;
+  } else if (diff > 0) {
+    status = "over";
     const { hours, minutes } = fromMinutes(diff);
-    diffVsTarget = `+${hours} hour ${minutes} min Overed`;
+    if (locale === "ko") {
+      diffVsTarget = `${hours}시간 ${minutes}분 ${messages.over}`; // e.g., 2시간 10분 초과
+    } else {
+      diffVsTarget = `${hours}h ${minutes}m ${messages.over}`; // e.g., 2h 10m Over
+    }
   } else {
-    const diff = targetTimeMinutes - totalWorkedMinutes;
-    const { hours, minutes } = fromMinutes(diff);
-    diffVsTarget = `-${hours} hour ${minutes} min Needed`;
+    status = "under";
+    const { hours, minutes } = fromMinutes(Math.abs(diff));
+    if (locale === "ko") {
+      diffVsTarget = `${hours}시간 ${minutes}분 ${messages.needed}`; // e.g., 31시간 20분 부족
+    } else {
+      diffVsTarget = `${hours}h ${minutes}m ${messages.needed}`; // e.g., 31h 20m Needed
+    }
   }
 
-  return { totalWorkedStr, diffVsTarget };
+  return { totalWorkedStr, diffVsTarget, status };
 };
 
 /**
@@ -121,18 +149,20 @@ export const calculateTotals = (
  * @param workedTimeMinutes Total minutes worked until yesterday.
  * @param targetTimeMinutes Monthly target minutes.
  * @param remainingDays Number of remaining workdays.
+ * @param messages Translation messages.
  * @returns A string with formatted average daily hours and remaining days.
  */
 export const calculateAveragePerRemainingDays = (
   workedTimeMinutes: number,
   targetTimeMinutes: number,
   remainingDays: number,
+  messages: Record<string, string>
 ): string => {
   const leftMinutes = Math.max(0, targetTimeMinutes - workedTimeMinutes);
   if (remainingDays <= 0) {
-    return 'N/A (No remaining days)';
+    return messages.noRemainingDays;
   }
   const avgPerDayMinutes = Math.ceil(leftMinutes / remainingDays);
   const formattedAvg = formatHHMM(avgPerDayMinutes);
-  return `${formattedAvg} per day (${remainingDays} days remaining)`;
+  return `${formattedAvg} ${messages.perDay} (${remainingDays} ${messages.daysRemaining})`;
 };

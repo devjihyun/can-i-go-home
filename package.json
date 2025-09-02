@@ -1,5 +1,5 @@
 {
-  "name": "mui-make-preview",
+  "name": "can-i-go-home",
   "version": "1.0.0",
   "private": true,
   "scripts": {
@@ -12,9 +12,9 @@
     "react-dom": "^19.0.0",
     "@mui/material": "^7.1.0",
     "@emotion/styled": "^11.11.0",
-    "@emotion/react": "^11.11.0",
     "@mui/x-date-pickers": "^8.5.0",
-    "dayjs": "latest"
+    "dayjs": "latest",
+    "@emotion/react": "^11.11.0"
   },
   "devDependencies": {
     "vite": "^5.4.0",
